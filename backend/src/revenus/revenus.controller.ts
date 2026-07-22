@@ -2,9 +2,12 @@ import { Controller, Get, UseGuards, Request } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { Recolte } from '../producteur/recoltes/entities/recolte.entity';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('producteur')
 @Controller('revenus')
 export class RevenusController {
   constructor(@InjectRepository(Recolte) private readonly recolteRepo: Repository<Recolte>) {}

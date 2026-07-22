@@ -5,6 +5,8 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator";
 import { VoiceService, ConversationMessage } from "./voice.service";
 import { OpenAIService } from "./openai.service";
 import { PiperService } from "./piper.service";
@@ -30,6 +32,8 @@ function boundHistory(history: any): ConversationMessage[] {
 
 // ── VOICE CONTROLLER ─────────────────────────────────────────────
 
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('marchand')
 @Controller("voice")
 export class VoiceController {
   private readonly logger = new Logger(VoiceController.name);
@@ -40,7 +44,6 @@ export class VoiceController {
 
   @Throttle({ voice: { limit: 60, ttl: 60000 } })
   @Post("process")
-  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor("audio", { limits: { fileSize: 10 * 1024 * 1024 } }))
   async processVoice(
     @UploadedFile() file: Express.Multer.File,
@@ -70,7 +73,6 @@ export class VoiceController {
 
   @Post("intent-fast")
   @Throttle({ voice: { limit: 60, ttl: 60000 } })
-  @UseGuards(JwtAuthGuard)
   async intentFast(@Body() body: any) {
     const t0 = Date.now();
     // Pas d'appel externe ici (regex locale), mais on borne pour eviter un texte demesure.
@@ -94,7 +96,6 @@ export class VoiceController {
 
   @Post("intent")
   @Throttle({ voice: { limit: 60, ttl: 60000 } })
-  @UseGuards(JwtAuthGuard)
   async processIntent(
     @Body("text") text: string,
     @Body("context") contextStr: any,

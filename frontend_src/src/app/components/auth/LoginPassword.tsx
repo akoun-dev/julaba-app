@@ -467,7 +467,7 @@ export function LoginPassword() {
         setIsLoading(false);
         return;
       }
-      const boRoles = ['super_admin', 'admin'];
+      const boRoles = ['super_admin', 'admin_general', 'admin_national', 'gestionnaire_zone', 'operateur_terrain'];
       const isBackOffice = boRoles.includes(user.role);
       if (result.user?.mustChangePassword) {
         setError('Mot de passe temporaire, redirection en cours...');

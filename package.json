@@ -1,0 +1,11 @@
+{
+  "name": "julaba-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix backend run start:dev",
+    "build": "npm --prefix backend run build",
+    "start": "npm --prefix backend run start",
+    "start:prod": "npm --prefix backend run start:prod"
+  }
+}

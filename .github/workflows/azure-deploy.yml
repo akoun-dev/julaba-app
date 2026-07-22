@@ -1,0 +1,206 @@
+# Déploiement JULABA vers Azure App Service (backend) + Azure Storage (frontend)
+#
+# Workflow complet : backend NestJS → Azure App Service (Linux, Node 22)
+#                    frontend React → Azure Storage Static Website
+#
+# Prérequis Azure :
+#
+#   BACKEND (App Service) :
+#     1. Créer un App Service (Linux, Node 22)
+#     2. Deployment Center > GitHub > connecter ce dépôt
+#     3. Copier le publish-profile dans les secrets GitHub :
+#        AZURE_WEBAPP_PUBLISH_PROFILE
+#     4. Configurer les variables d'env dans App Service > Configuration
+#        (DB_HOST, JWT_SECRET, CORS_ORIGIN…)
+#
+#   FRONTEND (Storage Static Website) :
+#     1. Créer un compte Azure Storage (V2, généraliste)
+#     2. Activer "Static website" dans le portail → noter l'URL primaire
+#     3. Copier la clé d'accès (Access Keys > key1) dans les secrets GitHub :
+#        AZURE_STORAGE_CONNECTION_STRING
+#     4. Configurer VITE_API_URL dans le secret ou variable d'env du workflow
+#        (doit pointer vers le backend déployé, ex: https://julaba-api.azurewebsites.net/api/v1)
+#
+# Déclencheurs :
+#   - push sur master
+#   - déclenchement manuel via Actions > Run workflow
+
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# ── Variables globales ─────────────────────────────────────────
+env:
+  # Backend
+  AZURE_WEBAPP_NAME: julaba-api
+  NODE_VERSION: '22'
+
+  # Frontend
+  FRONTEND_REPO: Desiralex25/Julaba-frontend   # Repo GitHub du frontend React
+  FRONTEND_BRANCH: main
+  AZURE_STORAGE_ACCOUNT: julabaweb              # Nom du compte de stockage Azure
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════
+  # JOB 1 : BACKEND → Azure App Service
+  # ═══════════════════════════════════════════════════════════════
+  deploy-backend:
+    name: Backend (NestJS)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Prepare deployment package
+        run: |
+          mkdir -p deploy
+          cp -r backend/dist deploy/dist
+          cp -r backend/node_modules deploy/node_modules
+          cp backend/package.json deploy/package.json
+
+      # Azure App Service Linux exécute `npm start`. On patch pour
+      # éviter `nest start` (dev) et lancer directement le serveur.
+      - name: Fix start command for Azure (node dist/main)
+        working-directory: deploy
+        run: |
+          node -e "
+            const p = require('./package.json');
+            p.scripts = p.scripts || {};
+            p.scripts.start = 'node dist/main';
+            require('fs').writeFileSync('./package.json', JSON.stringify(p, null, 2));
+          "
+
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: deploy
+
+      - name: Health check
+        run: |
+          URL="https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/api/v1/health"
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Tentative $i : HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "✅ Backend déployé avec succès"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "❌ Health check backend échoué après 6 tentatives"
+          exit 1
+
+  # ═══════════════════════════════════════════════════════════════
+  # JOB 2 : FRONTEND → Azure Storage Static Website
+  # ═══════════════════════════════════════════════════════════════
+  deploy-frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Le frontend ne dépend pas du backend pour le build
+    # (le VITE_API_URL est fixé au build, pas au runtime)
+
+    steps:
+      - name: Checkout frontend repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.FRONTEND_REPO }}
+          ref: ${{ env.FRONTEND_BRANCH }}
+          # Token avec accès au repo frontend (GitHub App ou PAT)
+          # À créer dans Settings > Developer settings > Personal access tokens
+          token: ${{ secrets.FRONTEND_REPO_TOKEN }}
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # VITE_API_URL définit l'URL du backend que le frontend appelle.
+      # Peut être passée en secret ou en variable d'environnement.
+      - name: Build frontend
+        run: npm run build
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://julaba-api.azurewebsites.net/api/v1' }}
+
+      - name: Upload to Azure Storage Static Website
+        uses: azure/CLI@v2
+        with:
+          azcliversion: latest
+          inlineScript: |
+            set -euo pipefail
+
+            CONN_STR="${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}"
+            if [ -z "$CONN_STR" ]; then
+              echo "❌ Secret AZURE_STORAGE_CONNECTION_STRING manquant"
+              echo "   Créez-le dans Settings > Secrets and variables > Actions"
+              exit 1
+            fi
+
+            # Vider le conteneur $web avant l'upload
+            az storage blob delete-batch \
+              --connection-string "$CONN_STR" \
+              --pattern '*' \
+              --source '$web' \
+              --only-show-errors
+
+            # Upload du build (dist/) vers $web
+            az storage blob upload-batch \
+              --connection-string "$CONN_STR" \
+              --destination '$web' \
+              --source dist \
+              --overwrite \
+              --only-show-errors
+
+            echo "✅ Frontend uploadé vers Azure Storage Static Website"
+
+      - name: Purge CDN (optionnel)
+        uses: azure/CLI@v2
+        with:
+          azcliversion: latest
+          inlineScript: |
+            set -euo pipefail
+
+            PROFILE="${{ secrets.AZURE_CDN_PROFILE }}"
+            ENDPOINT="${{ secrets.AZURE_CDN_ENDPOINT }}"
+            RG="${{ secrets.AZURE_RESOURCE_GROUP }}"
+
+            if [ -z "$PROFILE" ] || [ -z "$ENDPOINT" ]; then
+              echo "⏭️ CDN non configuré — purge ignorée (secrets AZURE_CDN_PROFILE/ENDPOINT manquants)"
+              exit 0
+            fi
+
+            az cdn endpoint purge \
+              --content-paths '/*' \
+              --profile-name "$PROFILE" \
+              --name "$ENDPOINT" \
+              --resource-group "$RG" \
+              --no-wait
+            echo "🧹 Purge CDN déclenchée"

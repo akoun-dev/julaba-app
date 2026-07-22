@@ -2,6 +2,8 @@ import { Controller, Get, Post, Patch, Body, Param, UseGuards, ForbiddenExceptio
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { Commande, CommandeStatut } from '../commandes/entities/commande.entity';
@@ -10,7 +12,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Wallet } from '../wallets/entities/wallet.entity';
 import { TransactionType, WalletTransaction } from '../wallets/entities/wallet-transaction.entity';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('marchand', 'producteur', 'cooperateur')
 @Controller('commandes')
 export class CommandesRestController {
   private readonly logger = new Logger(CommandesRestController.name);

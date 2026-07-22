@@ -136,7 +136,7 @@ export class BpayController {
     if (!req.user) {
       throw new ForbiddenException('Acces refuse');
     }
-    const isAdmin = ['admin', 'super_admin'].includes(req.user.role);
+    const isAdmin = ['admin_general', 'super_admin', 'admin_national', 'gestionnaire_zone', 'operateur_terrain'].includes(req.user.role);
     if (!isAdmin && req.user.id !== userId) {
       throw new ForbiddenException('Acces refuse');
     }

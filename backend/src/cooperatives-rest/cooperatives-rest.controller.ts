@@ -274,6 +274,7 @@ export class CooperativesRestController {
   }
 
   @Post('besoins')
+  @Roles('cooperateur', 'super_admin', 'admin_general', 'marchand')
   async createBesoin(@Body() body: any, @Req() req: any) {
     const userId = req.user?.id;
     if (!userId) return { success: false };
@@ -341,6 +342,7 @@ export class CooperativesRestController {
   }
 
   @Post('besoins/consolider')
+  @Roles('cooperateur', 'super_admin', 'admin_general')
   async consoliderBesoins(@Body() body: any, @Req() req: any) {
     const userId = req.user?.id;
     if (!userId) return { success: false };
@@ -525,6 +527,7 @@ export class CooperativesRestController {
   }
 
   @Post('distribution')
+  @Roles('cooperateur', 'super_admin', 'admin_general')
   async distribution(@Body() body: any, @CurrentUser() currentUser: User) {
     const userId = currentUser?.id;
     if (!userId) return { success: false };
@@ -574,6 +577,7 @@ export class CooperativesRestController {
   }
 
   @Post('cotisation')
+  @Roles('cooperateur', 'marchand', 'super_admin', 'admin_general')
   async cotisation(@Body() body: any, @CurrentUser() currentUser: User) {
     const userId = currentUser?.id;
     if (!userId) return { success: false };
@@ -599,6 +603,7 @@ export class CooperativesRestController {
   }
 
   @Post('rejoindre/:id')
+  @Roles('marchand', 'cooperateur', 'producteur', 'super_admin', 'admin_general')
   async rejoindre(@Param('id') id: string, @CurrentUser() currentUser: User) {
     const userId = currentUser?.id;
     if (!userId) return { success: false };

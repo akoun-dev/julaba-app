@@ -8,12 +8,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { FinancialScoreService } from './financial-score.service';
 
 @Controller('financial-score')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class FinancialScoreController {
   private readonly logger = new Logger(FinancialScoreController.name);
   constructor(private readonly financialScoreService: FinancialScoreService) {}

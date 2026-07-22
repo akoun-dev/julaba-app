@@ -2,11 +2,14 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Query } f
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { User } from "../users/entities/user.entity";
 import { Recolte, RecolteQualite, RecolteStatut } from "../producteur/recoltes/entities/recolte.entity";
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('producteur')
 @Controller("recoltes")
 export class RecoltesRestController {
   constructor(@InjectRepository(Recolte) private repo: Repository<Recolte>) {}

@@ -2,12 +2,16 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, NotFoundE
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { Publication } from '../producteur/publications/entities/publication.entity';
 import { RepublierPublicationDto } from './dto/republier-publication.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('producteur', 'marchand', 'cooperateur')
 @Controller('publications')
 export class PublicationsRestController {
   private readonly logger = new Logger(PublicationsRestController.name);

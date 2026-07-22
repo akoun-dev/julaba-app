@@ -51,6 +51,7 @@ import { PartnerModule } from './partner/partner.module';
 import { AdminDivisionsModule } from './admin-divisions/admin-divisions.module';
 import { UserFlagsModule } from './user-flags/user-flags.module';
 import { ProducteursRestModule } from './producteurs-rest/producteurs-rest.module';
+import { RapportModule } from './rapport/rapport.module';
 
 @Module({
   imports: [
@@ -124,11 +125,11 @@ import { ProducteursRestModule } from './producteurs-rest/producteurs-rest.modul
     FinancialScoreModule,
     PartnerModule,
     AdminDivisionsModule,
+    RapportModule,
   ],
   controllers: [HealthController],
   providers: [
-
-
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule {}

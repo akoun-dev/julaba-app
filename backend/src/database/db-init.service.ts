@@ -65,56 +65,11 @@ export class DbInitService implements OnApplicationBootstrap {
       this.logger.warn('FK cooperative_membres déjà correcte ou erreur: ' + message);
     }
 
-    // ── Tables « caisse » accédées en SQL brut (sans entité TypeORM) ──────────
-    // caisse_sessions (ouverture/fermeture de la journée) et produits (stock)
-    // n'ont PAS d'entité : `synchronize` ne les crée donc jamais. Sur une base
-    // NEUVE (nouveau serveur indépendant), la caisse renvoyait 500. On les crée
-    // ici en IF NOT EXISTS : no-op sur la base V1 existante, auto-réparation sur
-    // une base vierge. Le cœur « une vendeuse peut vendre » en dépend.
-    try {
-      await this.dataSource.query(`
-        CREATE TABLE IF NOT EXISTS caisse_sessions (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          marchand_id text NOT NULL,
-          date date NOT NULL,
-          fond_initial numeric DEFAULT 0,
-          fond_final numeric DEFAULT 0,
-          ouvert boolean DEFAULT true,
-          heure_ouverture timestamptz,
-          heure_fermeture timestamptz,
-          notes text,
-          created_at timestamptz DEFAULT now(),
-          updated_at timestamptz DEFAULT now()
-        );
-      `);
-      await this.dataSource.query(
-        `CREATE UNIQUE INDEX IF NOT EXISTS ux_caisse_sessions_marchand_date
-         ON caisse_sessions (marchand_id, date);`,
-      );
-      await this.dataSource.query(`
-        CREATE TABLE IF NOT EXISTS produits (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          marchand_id text NOT NULL,
-          nom text NOT NULL,
-          prix numeric DEFAULT 0,
-          prix_achat numeric DEFAULT 0,
-          categorie text,
-          stock numeric DEFAULT 0,
-          unite text,
-          image text,
-          actif boolean DEFAULT true,
-          created_at timestamptz DEFAULT now(),
-          updated_at timestamptz DEFAULT now()
-        );
-      `);
-      await this.dataSource.query(
-        `CREATE INDEX IF NOT EXISTS idx_produits_marchand ON produits (marchand_id);`,
-      );
-      this.logger.log('Tables caisse_sessions et produits vérifiées');
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      this.logger.warn('Erreur création tables caisse_sessions/produits: ' + message);
-    }
+    // ── Tables « caisse » — créées via entités TypeORM (CaisseSession, Produit) ──
+    // Les entités sont enregistrées dans CaisseRestModule. synchronize crée les
+    // tables sur base vierge. On ne fait plus de CREATE TABLE IF NOT EXISTS ici.
+    // L'index unique (marchand_id, date) est déclaré via @Unique sur l'entité.
+    this.logger.log('Tables caisse_sessions et produits gérées par entités TypeORM');
 
     // ── Garde-fou anti double-comptage (idempotence) ─────────────────────────
     // Le contrôleur vérifie la clé avant d'insérer (SELECT puis INSERT), mais ce
@@ -167,25 +122,8 @@ export class DbInitService implements OnApplicationBootstrap {
       this.logger.warn('Erreur colonnes stocks/cycles: ' + message);
     }
 
-    // bpay_transactions : table en SQL brut (paiement B-Pay), sans entité.
-    try {
-      await this.dataSource.query(`
-        CREATE TABLE IF NOT EXISTS bpay_transactions (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          user_id text,
-          pay_token text,
-          status text,
-          bpay_status text,
-          source text,
-          montant numeric,
-          created_at timestamptz DEFAULT now(),
-          updated_at timestamptz DEFAULT now()
-        );
-      `);
-      this.logger.log('Table bpay_transactions vérifiée');
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      this.logger.warn('Erreur table bpay_transactions: ' + message);
-    }
+    // bpay_transactions : entité TypeORM créée (BpayTransaction dans BpayModule).
+    // synchronize crée la table sur base vierge. Plus de CREATE TABLE ici.
+    this.logger.log('Table bpay_transactions gérée par entité TypeORM');
   }
 }

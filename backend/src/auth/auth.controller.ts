@@ -345,7 +345,7 @@ export class AuthController {
 
   @Post('reset-user-password')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin', 'admin')
+  @Roles('super_admin', 'ADMIN')
   @HttpCode(HttpStatus.OK)
   async resetUserPassword(@Body() body: { userId: string; newPassword: string }) {
     if (!body.userId) return { success: false, message: 'userId requis' };

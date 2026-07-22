@@ -17,7 +17,7 @@ export class ScoresController {
   ) {}
 
   @Get()
-  @Roles('super_admin', 'admin', 'institution')
+  @Roles('super_admin', 'ADMIN', 'institution')
   async findAll(@Query() query: any) {
     const { page, limit } = parsePagination(query);
     const skip = (page - 1) * limit;
@@ -41,7 +41,7 @@ export class ScoresController {
     }
 
     const role = user.role as string;
-    const supervisionRoles = ['admin', 'super_admin', 'institution'];
+    const supervisionRoles = ['admin_general', 'super_admin', 'institution', 'admin_national', 'gestionnaire_zone', 'operateur_terrain'];
     if (supervisionRoles.includes(role)) {
       return {
         userId,

@@ -627,12 +627,12 @@ Navigate: "/marchand/caisse" | "/marchand/stock" | "/marchand/commandes" | "/mar
       const buf = await this.synthesize(reponseText);
       if (buf && buf.length > 0) {
         audioBase64 = buf.toString("base64");
-        this.logger.log(`[TTS:ELEVENLABS] OK — ${buf.length} bytes`);
+        this.logger.log(`[TTS] OK — ${buf.length} bytes`);
       } else {
-        this.logger.error("[TTS:ELEVENLABS] Buffer vide");
+        this.logger.error("[TTS] Buffer vide");
       }
     } catch (ttsErr: any) {
-      this.logger.error(`[TTS:ELEVENLABS] Échec: ${ttsErr.message}`);
+      this.logger.error(`[TTS] Échec: ${ttsErr.message}`);
     }
     return { ...result, audioBase64 };
   }

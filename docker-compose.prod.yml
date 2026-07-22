@@ -9,6 +9,9 @@ services:
     restart: always
     ports:
       - "3001:3000"
+    # Piper TTS embarqué dans l'image (Dockerfile stage 1 + 3)
+    # Les variables PIPER_BIN, PIPER_VOICE, VOICE_LOCAL_TTS=1, TTS_ENABLE_CLOUD=false
+    # sont définies par défaut dans le Dockerfile. Surcharger dans env_file si besoin.
     env_file:
       - ./backend/.env.production
     volumes:

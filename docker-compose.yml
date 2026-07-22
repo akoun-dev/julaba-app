@@ -5,12 +5,15 @@ services:
     restart: always
     ports:
       - "3001:3000"
+    # Les variables Piper (PIPER_BIN, PIPER_VOICE, VOICE_LOCAL_TTS) sont définies
+    # directement dans le Dockerfile (stage 3). Le binaire + modèle + .onnx.json
+    # sont embarqués dans l'image (pas de volume host).
+    # Surcharger ici si un modèle différent est nécessaire :
+    # environment:
+    #   - PIPER_VOICE=/opt/piper/voice-personnalisee.onnx
     env_file:
       - ./backend/.env.production
     volumes:
-      - /usr/local/bin/piper-tts:/usr/local/bin/piper-tts:ro
-      - /var/www/julaba/piper-voices:/var/www/julaba/piper-voices:ro
-      - /tmp/piper-cache:/tmp/piper-cache
       - /var/www/julaba/uploads:/var/www/julaba/uploads
     extra_hosts:
       - "host.docker.internal:host-gateway"
